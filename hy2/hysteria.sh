@@ -487,6 +487,39 @@ EOF
     red "$(cat /root/hy/url.txt)"
 }
 
+# 查看服务状态
+showstatus(){
+    echo -e "服务: ${GREEN}hysteria-server${PLAIN} | 状态: $(systemctl is-active hysteria-server 2>/dev/null) | 开机自启: $(systemctl is-enabled hysteria-server 2>/dev/null)"
+    echo ""
+    systemctl status hysteria-server --no-pager
+}
+
+# 查看服务端配置文件
+showserverconf(){
+    if [[ ! -f /etc/hysteria/config.yaml ]]; then
+        red "服务端配置文件不存在: /etc/hysteria/config.yaml"
+        return 1
+    fi
+    yellow "服务端配置文件: /etc/hysteria/config.yaml"
+    echo "--------------------------------------------------------------------------------"
+    cat /etc/hysteria/config.yaml
+    echo "--------------------------------------------------------------------------------"
+}
+
+# 查看实时日志 (Ctrl+C 退出)
+viewlogs(){
+    yellow "正在实时跟踪 hysteria-server 日志, 按 Ctrl+C 退出"
+    journalctl -u hysteria-server -f --no-pager
+}
+
+# 查看实时错误日志 (Ctrl+C 退出)
+# Hysteria 日志不一定带 journal 优先级, 直接用 -p err 会漏掉,
+# 故按文本里的 error/failed/fatal/panic 过滤
+viewerrorlogs(){
+    yellow "正在实时跟踪 hysteria-server 错误日志 (仅 error/failed/fatal/panic), 按 Ctrl+C 退出"
+    journalctl -u hysteria-server -f --no-pager | grep --line-buffered -i -E 'error|failed|fatal|panic'
+}
+
 unsthysteria(){
     systemctl stop hysteria-server.service >/dev/null 2>&1
     systemctl disable hysteria-server.service >/dev/null 2>&1
@@ -653,18 +686,58 @@ menu() {
     echo -e " ${GREEN}3.${PLAIN} 关闭、开启、重启 Hysteria 2"
     echo -e " ${GREEN}4.${PLAIN} 修改 Hysteria 2 配置"
     echo -e " ${GREEN}5.${PLAIN} 显示 Hysteria 2 配置文件"
+    echo -e " ${GREEN}6.${PLAIN} 查看服务状态"
+    echo -e " ${GREEN}7.${PLAIN} 查看服务端配置文件"
+    echo -e " ${GREEN}8.${PLAIN} 查看实时日志"
+    echo -e " ${GREEN}9.${PLAIN} 查看实时错误日志"
     echo " -------------"
     echo -e " ${GREEN}0.${PLAIN} 退出脚本"
     echo ""
-    read -rp "请输入选项 [0-5]: " menuInput
+    read -rp "请输入选项 [0-9]: " menuInput
     case $menuInput in
         1 ) insthysteria ;;
         2 ) unsthysteria ;;
         3 ) hysteriaswitch ;;
         4 ) changeconf ;;
         5 ) showconf ;;
+        6 ) showstatus ;;
+        7 ) showserverconf ;;
+        8 ) viewlogs ;;
+        9 ) viewerrorlogs ;;
         * ) exit 1 ;;
     esac
 }
 
-menu
+# 快捷命令入口: 把本文件装成 hy2 后直接用, 不用进菜单
+#   hy2              打开菜单
+#   hy2 start        启动服务
+#   hy2 stop         停止服务
+#   hy2 restart      重启服务
+#   hy2 status       查看服务状态
+#   hy2 config       查看服务端配置文件
+#   hy2 logs         查看实时日志 (Ctrl+C 退出)
+#   hy2 logs-error   查看实时错误日志 (Ctrl+C 退出)
+case "${1:-}" in
+    "" ) menu ;;
+    start )
+        starthysteria
+        if systemctl is-active --quiet hysteria-server; then green "Hysteria 2 已启动"; else red "Hysteria 2 启动失败, 用 hy2 logs-error 看报错"; exit 1; fi
+        ;;
+    stop )
+        stophysteria
+        if systemctl is-active --quiet hysteria-server; then red "Hysteria 2 停止失败"; exit 1; else green "Hysteria 2 已停止"; fi
+        ;;
+    restart )
+        stophysteria && starthysteria
+        if systemctl is-active --quiet hysteria-server; then green "Hysteria 2 已重启"; else red "Hysteria 2 重启后未运行, 用 hy2 logs-error 看报错"; exit 1; fi
+        ;;
+    status ) showstatus ;;
+    config ) showserverconf ;;
+    logs ) viewlogs ;;
+    logs-error ) viewerrorlogs ;;
+    help|--help|-h )
+        echo "用法: hy2 [start|stop|restart|status|config|logs|logs-error]"
+        echo "不带参数: 打开菜单"
+        ;;
+    * ) red "未知命令: $1"; echo "用法: hy2 [start|stop|restart|status|config|logs|logs-error]"; exit 1 ;;
+esac
