@@ -380,8 +380,8 @@ install_xray() {
     local port uuid domain
 
     while true; do
-        read -p "$(echo -e "请输入端口 [1-65535] (默认: ${cyan}443${none}): ")" port
-        [ -z "$port" ] && port=443
+        read -p "$(echo -e "请输入端口 [1-65535] (默认: ${cyan}50002${none}): ")" port
+        [ -z "$port" ] && port=50002
         if ! is_valid_port "$port"; then
             error "端口无效，请输入一个1-65535之间的数字。"
             continue
@@ -1024,7 +1024,7 @@ main() {
                 *) error "未知参数: $1"; exit 1 ;;
             esac
         done
-        [[ -z "$port" ]] && port=443
+        [[ -z "$port" ]] && port=50002
         [[ -z "$uuid" ]] && uuid=$(cat /proc/sys/kernel/random/uuid)
         [[ -z "$domain" ]] && domain="iosapps.itunes.apple.com"
         if ! is_valid_port "$port" || ! is_valid_domain "$domain"; then
@@ -1049,7 +1049,7 @@ main() {
             help|--help|-h)
                 echo "用法: vlr [start|stop|restart|status|config|logs|logs-error|install]"
                 echo "不带参数: 打开菜单"
-                echo "  install --port 443 --uuid <uuid> --sni <域名>: 非交互安装"
+                echo "  install --port 50002 --uuid <uuid> --sni <域名>: 非交互安装"
                 ;;
             *) error "未知命令: $1"; echo "用法: vlr [start|stop|restart|status|config|logs|logs-error|install]"; exit 1 ;;
         esac
